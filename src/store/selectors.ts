@@ -1,0 +1,10 @@
+import {createSelector} from '@reduxjs/toolkit';
+import type {RootState} from './index';
+
+export const selectCity = (state: RootState) => state.city;
+export const selectOffers = (state: RootState) => state.offers;
+
+export const selectCityOffers = createSelector(
+  [selectOffers, selectCity],
+  (offers, city) => offers.filter((offer) => offer.city === city),
+);
