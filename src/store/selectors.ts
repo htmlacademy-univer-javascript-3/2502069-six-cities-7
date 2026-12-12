@@ -10,9 +10,11 @@ export const selectCityOffers = createSelector(
   (offers, city) => offers.filter((offer) => offer.city === city),
 );
 
-export const selectFavoriteOffers = createSelector(
-  [selectOffers],
-  (offers) => offers.filter((offer) => offer.isFavorite),
+export const selectFavoriteOffers = (state: RootState) => state.favorites.items;
+
+export const selectFavoriteIds = createSelector(
+  [selectFavoriteOffers],
+  (offers) => new Set(offers.map((offer) => offer.id)),
 );
 
 export const selectFavoriteCount = createSelector(

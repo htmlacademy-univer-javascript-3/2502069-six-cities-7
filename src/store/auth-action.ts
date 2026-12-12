@@ -3,6 +3,7 @@ import type {AxiosInstance} from 'axios';
 import type {ThunkAction, Action} from '@reduxjs/toolkit';
 import {dropToken, saveToken} from '../services/token';
 import type {Credentials, User} from '../types/user';
+import {fetchFavorites} from './favorite-action';
 import {fetchOffers} from './api-action';
 import {setUser} from './action';
 import type {RootState} from './index';
@@ -15,6 +16,7 @@ export const checkAuth = (): AuthThunk => async (dispatch, _getState, api) => {
     const {data} = await api.get<User>('/login');
     const {email, name, avatarUrl} = data;
     dispatch(setUser({email, name, avatarUrl}));
+    void dispatch(fetchFavorites());
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 401) {
       dropToken();
@@ -28,6 +30,7 @@ export const login = (credentials: Credentials): AuthThunk => async (dispatch, _
   const {token, email, name, avatarUrl} = data;
   saveToken(token);
   dispatch(setUser({email, name, avatarUrl}));
+  void dispatch(fetchFavorites());
   void dispatch(fetchOffers());
 };
 

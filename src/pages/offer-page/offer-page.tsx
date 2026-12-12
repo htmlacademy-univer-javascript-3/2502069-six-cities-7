@@ -1,3 +1,4 @@
+import BookmarkButton from '../../components/bookmark-button/bookmark-button';
 import {useSelector} from 'react-redux';
 import type {RootState} from '../../store';
 import HeaderNav from '../../components/header-nav/header-nav';
@@ -60,12 +61,7 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
                 <h1 className="offer__name">
                   {offer.title}
                 </h1>
-                <button className={offer.isFavorite ? 'offer__bookmark-button offer__bookmark-button--active button' : 'offer__bookmark-button button'} type="button">
-                  <svg className="offer__bookmark-icon" width="31" height="33">
-                    <use xlinkHref="#icon-bookmark"></use>
-                  </svg>
-                  <span className="visually-hidden">{offer.isFavorite ? 'In bookmarks' : 'To bookmarks'}</span>
-                </button>
+                <BookmarkButton id={offer.id} previewImage={offer.images[0] ?? ''} variant="offer" />
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
