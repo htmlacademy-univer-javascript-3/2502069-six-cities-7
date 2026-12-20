@@ -1,3 +1,4 @@
+import {getRatingWidth} from '../../utils/get-rating-width';
 import type {Review} from '../../types/review';
 
 const dateFormatter = new Intl.DateTimeFormat('en', {month: 'long', year: 'numeric', timeZone: 'UTC'});
@@ -18,7 +19,7 @@ function ReviewItem({review}: ReviewItemProps): JSX.Element {
       <div className="reviews__info">
         <div className="reviews__rating rating">
           <div className="reviews__stars rating__stars">
-            <span style={{width: `${Math.round(review.rating) * 20}%`}}></span>
+            <span style={{width: getRatingWidth(review.rating)}}></span>
             <span className="visually-hidden">Rating: {review.rating} out of 5</span>
           </div>
         </div>

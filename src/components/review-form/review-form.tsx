@@ -1,10 +1,12 @@
-import {Fragment, useRef, useState, type FormEvent} from 'react';
+import {Fragment, useRef, useState, type ChangeEvent, type FormEvent} from 'react';
 import type {NewReview} from '../../types/review';
 
-const MIN_REVIEW_LENGTH = 50;
-const MAX_REVIEW_LENGTH = 300;
+const ReviewLength = {
+  Min: 50,
+  Max: 300,
+} as const;
 
-const ratings = [
+const RATINGS = [
   {value: 5, label: 'perfect'},
   {value: 4, label: 'good'},
   {value: 3, label: 'not bad'},
@@ -23,9 +25,13 @@ function ReviewForm({onSubmit}: ReviewFormProps): JSX.Element {
   const [hasError, setHasError] = useState(false);
   const pendingRef = useRef(false);
   const comment = review.trim();
-  const canSubmit = rating > 0 && comment.length >= MIN_REVIEW_LENGTH && comment.length <= MAX_REVIEW_LENGTH;
+  const isTooLong = comment.length > ReviewLength.Max;
+  const canSubmit = rating > 0 && comment.length >= ReviewLength.Min && !isTooLong;
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleRatingChange = (event: ChangeEvent<HTMLInputElement>) => setRating(Number(event.target.value));
+  const handleReviewChange = (event: ChangeEvent<HTMLTextAreaElement>) => setReview(event.target.value);
+
+  const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSubmit || pendingRef.current) {
       return;
@@ -46,26 +52,27 @@ function ReviewForm({onSubmit}: ReviewFormProps): JSX.Element {
     }
   };
 
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    void submitForm(event);
+  };
+
   return (
-    <form className="reviews__form form" onSubmit={(event) => {
-      void handleSubmit(event);
-    }}
-    >
+    <form className="reviews__form form" onSubmit={handleFormSubmit}>
       <label className="reviews__label form__label" htmlFor="review">Your review</label>
       <div className="reviews__rating-form form__rating">
-        {ratings.map(({value, label}) => (
+        {RATINGS.map(({value, label}) => (
           <Fragment key={value}>
             <input
               className="form__rating-input visually-hidden"
               name="rating"
               value={value}
-              id={`rating-${value}`}
+              id={`${value}-stars`}
               type="radio"
               checked={rating === value}
               disabled={isSubmitting}
-              onChange={() => setRating(value)}
+              onChange={handleRatingChange}
             />
-            <label htmlFor={`rating-${value}`} className="reviews__rating-label form__rating-label" title={label}>
+            <label htmlFor={`${value}-stars`} className="reviews__rating-label form__rating-label" title={label}>
               <svg className="form__star-image" width="37" height="33">
                 <use xlinkHref="#icon-star"></use>
               </svg>
@@ -80,14 +87,16 @@ function ReviewForm({onSubmit}: ReviewFormProps): JSX.Element {
         name="review"
         placeholder="Tell how was your stay, what you like and what can be improved"
         value={review}
-        maxLength={MAX_REVIEW_LENGTH}
+        aria-invalid={isTooLong}
+        aria-describedby={isTooLong ? 'review-limit' : undefined}
         disabled={isSubmitting}
-        onChange={(event) => setReview(event.target.value)}
+        onChange={handleReviewChange}
       />
+      {isTooLong && <p id="review-limit" role="alert">Shorten your review to {ReviewLength.Max} characters or fewer.</p>}
       {hasError && <p role="alert">Could not send your review. Try again.</p>}
       <div className="reviews__button-wrapper">
         <p className="reviews__help">
-          To submit review please make sure to set <span className="reviews__star">rating</span> and describe your stay with at least <b className="reviews__text-amount">{MIN_REVIEW_LENGTH} characters</b>.
+          To submit review please make sure to set <span className="reviews__star">rating</span> and describe your stay with at least <b className="reviews__text-amount">{ReviewLength.Min} characters</b>.
         </p>
         <button className="reviews__submit form__submit button" type="submit" disabled={!canSubmit || isSubmitting}>Submit</button>
       </div>

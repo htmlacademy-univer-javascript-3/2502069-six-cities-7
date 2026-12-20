@@ -1,12 +1,12 @@
 import type {ApiOffer, ApiOfferDetails} from '../services/offer-adapter';
-import type {Offer} from '../types/offer';
+import type {Listing, Offer} from '../types/offer';
 import type {Review} from '../types/review';
 import type {User} from '../types/user';
 
 export const user: User = {name: 'Alex', email: 'alex@example.com', avatarUrl: '/alex.jpg'};
 const location = {latitude: 48.8566, longitude: 2.3522};
 
-export const offer: Offer = {
+export const listing: Listing = {
   id: 'room-1',
   city: 'Paris',
   location,
@@ -14,10 +14,11 @@ export const offer: Offer = {
   type: 'Room',
   previewImage: '/room.jpg',
   isPremium: true,
-  isFavorite: true,
   price: 90,
   rating: 4.2,
 };
+
+export const offer: Offer = {...listing, isFavorite: true};
 
 export const apiOffer: ApiOffer = {...offer, city: {name: offer.city}, type: 'room'};
 

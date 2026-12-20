@@ -7,13 +7,13 @@ import {logout} from '../../store/auth-action';
 import type {AppDispatch, RootState} from '../../store';
 
 function HeaderNav(): JSX.Element | null {
-  const {authorizationStatus, user} = useSelector((state: RootState) => state.auth);
+  const {authorizationStatus, user, hasSessionError} = useSelector((state: RootState) => state.auth);
   const favoriteCount = useSelector(selectFavoriteCount);
   const dispatch = useDispatch<AppDispatch>();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  const handleSignOut = async () => {
+  const signOut = async () => {
     setIsSigningOut(true);
     setHasError(false);
     try {
@@ -23,6 +23,10 @@ function HeaderNav(): JSX.Element | null {
     } finally {
       setIsSigningOut(false);
     }
+  };
+
+  const handleSignOutClick = () => {
+    void signOut();
   };
 
   if (authorizationStatus === AuthorizationStatus.Unknown) {
@@ -45,15 +49,13 @@ function HeaderNav(): JSX.Element | null {
         </li>
         {user && (
           <li className="header__nav-item">
-            <button className="header__nav-link button" type="button" disabled={isSigningOut} onClick={() => {
-              void handleSignOut();
-            }}
-            >
-              <span className="header__signout">Log Out</span>
+            <button className="header__nav-link button" type="button" disabled={isSigningOut} onClick={handleSignOutClick}>
+              <span className="header__signout">Sign out</span>
             </button>
           </li>
         )}
       </ul>
+      {hasSessionError && <p role="alert">Could not verify your session. Check your connection and reload the page.</p>}
       {hasError && <p role="alert">Could not sign out. Try again.</p>}
     </nav>
   );

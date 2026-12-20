@@ -1,6 +1,8 @@
 import type {CityName} from '../../const';
 
-function NoPlaces({city}: {city: CityName}): JSX.Element {
+type NoPlacesProps = {city: CityName};
+
+function NoPlaces({city}: NoPlacesProps): JSX.Element {
   return (
     <div className="cities__places-container cities__places-container--empty container">
       <section className="cities__no-places">

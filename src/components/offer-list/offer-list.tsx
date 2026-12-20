@@ -1,11 +1,13 @@
 import {memo} from 'react';
-import type {Offer} from '../../types/offer';
+import type {Listing} from '../../types/offer';
 import PlaceCard from '../place-card/place-card';
 
+type ListVariant = 'cities' | 'near-places';
+
 type OfferListProps = {
-  offers: readonly Offer[];
-  onHover?: (id: Offer['id'] | null) => void;
-  variant?: 'cities' | 'near-places';
+  offers: readonly Listing[];
+  onHover?: (id: Listing['id'] | null) => void;
+  variant?: ListVariant;
 };
 
 const OfferList = memo(({offers, onHover, variant = 'cities'}: OfferListProps): JSX.Element => {

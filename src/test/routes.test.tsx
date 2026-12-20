@@ -4,9 +4,9 @@ import {Provider} from 'react-redux';
 import MockAdapter from 'axios-mock-adapter';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import App from '../components/app/app';
-import {cities} from '../const';
+import {CITIES} from '../const';
 import {api, store} from '../store';
-import {changeCity, setUser} from '../store/action';
+import {changeCity, setSessionError, setUser} from '../store/action';
 import {fetchOffers} from '../store/api-action';
 import {fetchFavorites} from '../store/favorite-action';
 import {apiDetails, apiOffer, apiReview, offer, user} from './fixtures';
@@ -24,6 +24,7 @@ beforeEach(() => {
   mock.reset();
   store.dispatch(setUser(null));
   store.dispatch(changeCity('Paris'));
+  store.dispatch(fetchOffers.pending('offers'));
   store.dispatch(fetchOffers.fulfilled([], 'offers'));
 });
 
@@ -37,15 +38,35 @@ it('renders the main page at the root route', () => {
   expect(screen.getByRole('heading', {name: 'Cities'})).toBeInTheDocument();
 });
 
+it('shows a session failure without hiding navigation', () => {
+  store.dispatch(setSessionError());
+  renderRoute('/');
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not verify your session');
+  expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute('href', '/login');
+});
+
+it('preserves the header on an offer loading error', async () => {
+  mock.onGet('/offers/room-1').reply(503);
+  renderRoute('/offer/room-1');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this offer');
+  expect(screen.getByRole('link', {name: 'Sign in'})).toBeInTheDocument();
+});
+
+it('uses the singular form when the city has a single listing', () => {
+  store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  renderRoute('/');
+  expect(screen.getByText('1 place to stay in Paris')).toBeInTheDocument();
+});
+
 it('renders the sign-in form for a guest', () => {
   renderRoute('/login');
   expect(screen.getByRole('heading', {name: 'Sign in'})).toBeInTheDocument();
   expect(screen.getByRole('link', {name: 'Sign in'})).toHaveAttribute('href', '/login');
 });
 
-it.each(cities)('can suggest %s and keeps the suggestion after a validation error', async (city) => {
+it.each(CITIES)('can suggest %s and keeps the suggestion after a validation error', async (city) => {
   const visitor = userEvent.setup();
-  const random = vi.spyOn(Math, 'random').mockReturnValue((cities.indexOf(city) + 0.5) / cities.length);
+  const random = vi.spyOn(Math, 'random').mockReturnValue((CITIES.indexOf(city) + 0.5) / CITIES.length);
   renderRoute('/login');
   expect(screen.getByRole('link', {name: city})).toBeInTheDocument();
   random.mockReturnValue(city === 'Paris' ? 0.99 : 0);
@@ -98,7 +119,7 @@ it('keeps the profile and logout controls on a missing page', () => {
   store.dispatch(setUser(user));
   renderRoute('/unknown');
   expect(screen.getByRole('link', {name: /alex@example.com/})).toHaveAttribute('href', '/favorites');
-  expect(screen.getByRole('button', {name: 'Log Out'})).toBeEnabled();
+  expect(screen.getByRole('button', {name: 'Sign out'})).toBeEnabled();
 });
 
 it('shows 404 for an unknown route', () => {
@@ -147,6 +168,7 @@ it('retries failed offers and returns from a missing page', async () => {
   renderRoute('/unknown');
   await visitor.click(screen.getByRole('link', {name: 'Go to main page'}));
   expect(screen.getByRole('alert')).toHaveTextContent('Could not load offers');
+  expect(screen.getByRole('link', {name: 'Sign in'})).toBeInTheDocument();
   await visitor.click(screen.getByRole('button', {name: 'Try again'}));
   expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
 });
@@ -180,7 +202,7 @@ it('validates credentials, signs in and signs out through the header', async () 
   await visitor.click(submit);
   expect(await screen.findByText(user.email)).toBeInTheDocument();
   expect(JSON.parse(String(mock.history.post[0].data))).toEqual({email: user.email, password: 'abc1'});
-  await visitor.click(screen.getByRole('button', {name: 'Log Out'}));
+  await visitor.click(screen.getByRole('button', {name: 'Sign out'}));
   expect(await screen.findByRole('link', {name: 'Sign in'})).toBeInTheDocument();
   expect(mock.history.delete).toHaveLength(1);
 });
@@ -190,7 +212,7 @@ it('adds a bookmark, follows the profile link and removes the last saved card', 
   store.dispatch(setUser(user));
   store.dispatch(fetchFavorites.pending('favorites'));
   store.dispatch(fetchFavorites.fulfilled([], 'favorites'));
-  store.dispatch(fetchOffers.fulfilled([offer], 'offers'));
+  store.dispatch(fetchOffers.fulfilled([{...offer, isFavorite: false}], 'offers'));
   mock.onGet('/favorite').reply(200, [apiOffer]);
   mock.onPost('/favorite/room-1/1').reply(200, apiDetails);
   mock.onPost('/favorite/room-1/0').reply(200, {...apiDetails, isFavorite: false});
@@ -212,6 +234,24 @@ it('retries loading favorites after a failed request', async () => {
   renderRoute('/favorites');
   await visitor.click(await screen.findByRole('button', {name: 'Try again'}));
   expect(await screen.findByRole('article')).toHaveTextContent(offer.title);
+});
+
+it.each([true, false])('keeps the requested bookmark action while loading a direct offer (saved: %s)', async (isFavorite) => {
+  const visitor = userEvent.setup();
+  store.dispatch(setUser(user));
+  store.dispatch(fetchOffers.pending('catalog'));
+  mock.onGet('/offers/room-1').reply(200, {...apiDetails, isFavorite});
+  mock.onGet('/offers/room-1/nearby').reply(200, []);
+  mock.onGet('/comments/room-1').reply(200, []);
+  mock.onGet('/favorite').reply(200, isFavorite ? [] : [apiOffer]);
+  const endpoint = isFavorite ? '/favorite/room-1/0' : '/favorite/room-1/1';
+  mock.onPost(endpoint).reply(200, {...apiDetails, isFavorite: !isFavorite});
+  renderRoute('/offer/room-1');
+  const button = await screen.findByRole('button', {pressed: isFavorite});
+  await visitor.click(button);
+  expect(mock.history.post.map(({url}) => url)).toEqual([endpoint]);
+  expect(button).toHaveAttribute('aria-pressed', String(!isFavorite));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 it('publishes a review and clears the form on the offer page', async () => {

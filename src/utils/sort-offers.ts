@@ -1,4 +1,4 @@
-import type {Offer} from '../types/offer';
+import type {Listing} from '../types/offer';
 
 export enum SortOrder {
   Popular = 'Popular',
@@ -7,7 +7,7 @@ export enum SortOrder {
   RatingDescending = 'Top rated first',
 }
 
-export function sortOffers(offers: readonly Offer[], order: SortOrder): readonly Offer[] {
+export function sortOffers(offers: readonly Listing[], order: SortOrder): readonly Listing[] {
   switch (order) {
     case SortOrder.PriceAscending:
       return [...offers].sort((first, second) => first.price - second.price);

@@ -1,3 +1,5 @@
+export type OfferType = 'Apartment' | 'Room' | 'House' | 'Hotel';
+
 export type Offer = {
   id: string;
   city: string;
@@ -6,13 +8,15 @@ export type Offer = {
     longitude: number;
   };
   title: string;
-  type: 'Apartment' | 'Room' | 'House' | 'Hotel';
+  type: OfferType;
   previewImage: string;
   isPremium: boolean;
   isFavorite: boolean;
   price: number;
   rating: number;
 };
+
+export type Listing = Omit<Offer, 'isFavorite'>;
 
 export type OfferDetails = Omit<Offer, 'previewImage'> & {
   images: string[];

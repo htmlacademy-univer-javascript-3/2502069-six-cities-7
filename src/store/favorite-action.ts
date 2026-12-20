@@ -1,6 +1,6 @@
 import {createAsyncThunk} from '@reduxjs/toolkit';
 import type {AxiosInstance} from 'axios';
-import {AuthorizationStatus} from '../const';
+import {ApiRoute, AuthorizationStatus, FavoriteStatus, RequestStatus} from '../const';
 import {adaptOffer, type ApiOffer, type ApiOfferDetails} from '../services/offer-adapter';
 import type {Offer} from '../types/offer';
 import type {RootState} from './index';
@@ -11,13 +11,13 @@ type FavoriteChange = {id: string; isFavorite: boolean; previewImage: string};
 export const fetchFavorites = createAsyncThunk<Offer[], void, FavoriteThunkConfig>(
   'favorites/fetch',
   async (_, {extra: api, signal}) => {
-    const {data} = await api.get<ApiOffer[]>('/favorite', {signal});
+    const {data} = await api.get<ApiOffer[]>(ApiRoute.Favorites, {signal});
     return data.map(adaptOffer);
   },
   {
     condition: (_, {getState}) => {
       const {status, pending} = getState().favorites;
-      return status !== 'loading' && Object.keys(pending).length === 0;
+      return status !== RequestStatus.Loading && Object.keys(pending).length === 0;
     },
   },
 );
@@ -25,9 +25,9 @@ export const fetchFavorites = createAsyncThunk<Offer[], void, FavoriteThunkConfi
 export const changeFavorite = createAsyncThunk<Offer, FavoriteChange, FavoriteThunkConfig>(
   'favorites/change',
   async ({id, isFavorite, previewImage}, {extra: api, signal}) => {
-    const status = isFavorite ? 1 : 0;
+    const status = isFavorite ? FavoriteStatus.Added : FavoriteStatus.Removed;
     const {data} = await api.post<ApiOfferDetails & {previewImage?: string}>(
-      `/favorite/${encodeURIComponent(id)}/${status}`,
+      `${ApiRoute.Favorites}/${encodeURIComponent(id)}/${status}`,
       undefined,
       {signal},
     );
@@ -37,7 +37,7 @@ export const changeFavorite = createAsyncThunk<Offer, FavoriteChange, FavoriteTh
     condition: ({id}, {getState}) => {
       const {auth, favorites} = getState();
       return auth.authorizationStatus === AuthorizationStatus.Auth
-        && favorites.status === 'ready'
+        && favorites.status === RequestStatus.Ready
         && !favorites.pending[id];
     },
   },

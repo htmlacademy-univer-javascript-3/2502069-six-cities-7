@@ -1,19 +1,21 @@
 import {createReducer} from '@reduxjs/toolkit';
-import {cities, type CityName} from '../const';
-import type {Offer} from '../types/offer';
+import {CITIES, RequestStatus, type CityName} from '../const';
+import {getListing} from '../services/offer-adapter';
+import type {Listing} from '../types/offer';
 import {changeCity} from './action';
 import {fetchOffers} from './api-action';
 
 type OffersState = {
   city: CityName;
-  items: readonly Offer[];
-  status: 'loading' | 'ready' | 'error';
+  items: readonly Listing[];
+  status: RequestStatus;
+  requestId?: string;
 };
 
 const initialState: OffersState = {
-  city: cities[0],
+  city: CITIES[0],
   items: [],
-  status: 'loading',
+  status: RequestStatus.Loading,
 };
 
 export const offersReducer = createReducer(initialState, (builder) => {
@@ -21,14 +23,21 @@ export const offersReducer = createReducer(initialState, (builder) => {
     .addCase(changeCity, (state, {payload}) => {
       state.city = payload;
     })
-    .addCase(fetchOffers.pending, (state) => {
-      state.status = 'loading';
+    .addCase(fetchOffers.pending, (state, {meta}) => {
+      state.requestId = meta.requestId;
+      state.status = RequestStatus.Loading;
     })
-    .addCase(fetchOffers.fulfilled, (state, {payload}) => {
-      state.items = payload;
-      state.status = 'ready';
+    .addCase(fetchOffers.fulfilled, (state, {meta, payload}) => {
+      if (state.requestId && state.requestId !== meta.requestId) {
+        return;
+      }
+      state.items = payload.map(getListing);
+      state.status = RequestStatus.Ready;
     })
-    .addCase(fetchOffers.rejected, (state) => {
-      state.status = 'error';
+    .addCase(fetchOffers.rejected, (state, {meta}) => {
+      if (state.requestId && state.requestId !== meta.requestId) {
+        return;
+      }
+      state.status = RequestStatus.Error;
     });
 });

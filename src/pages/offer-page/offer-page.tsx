@@ -1,10 +1,11 @@
+import {getRatingWidth} from '../../utils/get-rating-width';
 import BookmarkButton from '../../components/bookmark-button/bookmark-button';
 import {useSelector} from 'react-redux';
 import type {RootState} from '../../store';
-import HeaderNav from '../../components/header-nav/header-nav';
+import Header from '../../components/header/header';
 import {useEffect, useMemo, useState} from 'react';
 import {Link, useParams} from 'react-router-dom';
-import {Amsterdam, AppRoute, AuthorizationStatus} from '../../const';
+import {AppRoute, AuthorizationStatus, MAP_ZOOM, RequestStatus} from '../../const';
 import Map from '../../components/map/map';
 import OfferList from '../../components/offer-list/offer-list';
 import ReviewForm from '../../components/review-form/review-form';
@@ -14,6 +15,9 @@ import type {NewReview} from '../../types/review';
 import {fetchOfferDetails, postReview} from '../../services/offer-details';
 import NotFoundPage from '../not-found-page/not-found-page';
 
+const MAX_OFFER_IMAGES = 6;
+
+type OfferDetailsRouteProps = {id: string};
 type OfferDetailsData = NonNullable<Awaited<ReturnType<typeof fetchOfferDetails>>>;
 
 function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Element {
@@ -26,24 +30,13 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
   const isAuthorized = useSelector((state: RootState) => state.auth.authorizationStatus === AuthorizationStatus.Auth);
   return (
     <div className="page">
-      <header className="header">
-        <div className="container">
-          <div className="header__wrapper">
-            <div className="header__left">
-              <Link className="header__logo-link" to={AppRoute.Main}>
-                <img className="header__logo" src="/img/logo.svg" alt="6 cities logo" width="81" height="41" />
-              </Link>
-            </div>
-            <HeaderNav />
-          </div>
-        </div>
-      </header>
+      <Header />
 
       <main className="page__main page__main--offer">
         <section className="offer">
           <div className="offer__gallery-container container">
             <div className="offer__gallery">
-              {offer.images.slice(0, 6).map((image) => (
+              {offer.images.slice(0, MAX_OFFER_IMAGES).map((image) => (
                 <div className="offer__image-wrapper" key={image}>
                   <img className="offer__image" src={image} alt={offer.title} />
                 </div>
@@ -61,11 +54,16 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
                 <h1 className="offer__name">
                   {offer.title}
                 </h1>
-                <BookmarkButton id={offer.id} previewImage={offer.images[0] ?? ''} variant="offer" />
+                <BookmarkButton
+                  id={offer.id}
+                  previewImage={offer.images[0] ?? ''}
+                  initialIsFavorite={offer.isFavorite}
+                  variant="offer"
+                />
               </div>
               <div className="offer__rating rating">
                 <div className="offer__stars rating__stars">
-                  <span style={{width: `${Math.round(offer.rating) * 20}%`}}></span>
+                  <span style={{width: getRatingWidth(offer.rating)}}></span>
                   <span className="visually-hidden">Rating</span>
                 </div>
                 <span className="offer__rating-value rating__value">{offer.rating}</span>
@@ -114,7 +112,7 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
           </div>
           <Map
             center={offer.location}
-            zoom={Amsterdam.zoom}
+            zoom={MAP_ZOOM}
             offers={mapOffers}
             variant="offer"
             activeOfferId={offer.id}
@@ -132,23 +130,23 @@ function OfferContent({offer, nearbyOffers, reviews}: OfferDetailsData): JSX.Ele
 }
 
 type OfferState =
-  | {status: 'loading' | 'missing' | 'error'}
-  | {status: 'ready'; data: OfferDetailsData};
+  | {status: typeof RequestStatus.Loading | typeof RequestStatus.Missing | typeof RequestStatus.Error}
+  | {status: typeof RequestStatus.Ready; data: OfferDetailsData};
 
-function OfferDetailsRoute({id}: {id: string}): JSX.Element {
-  const [state, setState] = useState<OfferState>({status: 'loading'});
+function OfferDetailsRoute({id}: OfferDetailsRouteProps): JSX.Element {
+  const [state, setState] = useState<OfferState>({status: RequestStatus.Loading});
 
   useEffect(() => {
     const controller = new AbortController();
     fetchOfferDetails(id, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) {
-          setState(data ? {status: 'ready', data} : {status: 'missing'});
+          setState(data ? {status: RequestStatus.Ready, data} : {status: RequestStatus.Missing});
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setState({status: 'error'});
+          setState({status: RequestStatus.Error});
         }
       });
 
@@ -156,14 +154,19 @@ function OfferDetailsRoute({id}: {id: string}): JSX.Element {
   }, [id]);
 
   switch (state.status) {
-    case 'ready':
+    case RequestStatus.Ready:
       return <OfferContent {...state.data} />;
-    case 'missing':
+    case RequestStatus.Missing:
       return <NotFoundPage />;
-    case 'error':
-      return <main className="container" role="alert">Could not load this offer. <Link to={AppRoute.Main}>Go to main page</Link></main>;
-    case 'loading':
-      return <Spinner />;
+    case RequestStatus.Error:
+      return (
+        <div className="page">
+          <Header />
+          <main className="container" role="alert">Could not load this offer. <Link to={AppRoute.Main}>Go to main page</Link></main>
+        </div>
+      );
+    case RequestStatus.Loading:
+      return <><Header /><Spinner /></>;
   }
 }
 

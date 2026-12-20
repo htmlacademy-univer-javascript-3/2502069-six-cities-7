@@ -4,25 +4,25 @@ import type {Marker} from 'leaflet';
 import type {Offer} from '../../types/offer';
 import 'leaflet/dist/leaflet.css';
 
+type MapVariant = 'cities' | 'offer';
+
 type MapProps = {
   center: Offer['location'];
   zoom: number;
   offers: readonly Pick<Offer, 'id' | 'location' | 'title'>[];
-  variant?: 'cities' | 'offer';
+  variant?: MapVariant;
   activeOfferId?: Offer['id'];
 };
 
-const offerIcon = icon({
-  iconUrl: '/img/pin.svg',
-  iconSize: [27, 39],
-  iconAnchor: [13, 39],
-});
-
-const activeOfferIcon = icon({
-  iconUrl: '/img/pin-active.svg',
-  iconSize: [27, 39],
-  iconAnchor: [13, 39],
-});
+const MARKER_OPTIONS = {
+  iconSize: [27, 39] as [number, number],
+  iconAnchor: [13, 39] as [number, number],
+};
+const ACTIVE_MARKER_OFFSET = 1000;
+const MAX_ZOOM = 19;
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OFFER_ICON = icon({...MARKER_OPTIONS, iconUrl: '/img/pin.svg'});
+const ACTIVE_OFFER_ICON = icon({...MARKER_OPTIONS, iconUrl: '/img/pin-active.svg'});
 
 const Map = memo(({center, zoom, offers, variant = 'cities', activeOfferId}: MapProps): JSX.Element => {
   const containerRef = useRef<HTMLElement>(null);
@@ -40,16 +40,16 @@ const Map = memo(({center, zoom, offers, variant = 'cities', activeOfferId}: Map
       zoom,
     });
 
-    tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    tileLayer(TILE_URL, {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
+      maxZoom: MAX_ZOOM,
     }).addTo(leafletMap);
 
     const markers = markersRef.current;
 
     for (const {id, location, title} of offers) {
       const offerMarker = marker([location.latitude, location.longitude], {
-        icon: offerIcon,
+        icon: OFFER_ICON,
         alt: title,
         title,
         interactive: false,
@@ -73,8 +73,8 @@ const Map = memo(({center, zoom, offers, variant = 'cities', activeOfferId}: Map
       return;
     }
 
-    previousMarker?.setIcon(offerIcon).setZIndexOffset(0);
-    activeMarker?.setIcon(activeOfferIcon).setZIndexOffset(1000);
+    previousMarker?.setIcon(OFFER_ICON).setZIndexOffset(0);
+    activeMarker?.setIcon(ACTIVE_OFFER_ICON).setZIndexOffset(ACTIVE_MARKER_OFFSET);
     activeMarkerRef.current = activeMarker;
   }, [activeOfferId, center, offers, zoom]);
 

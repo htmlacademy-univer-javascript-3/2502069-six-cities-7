@@ -8,7 +8,7 @@ import {api, store} from '../store';
 import {setUser} from '../store/action';
 import {fetchOffers} from '../store/api-action';
 import {changeFavorite, fetchFavorites} from '../store/favorite-action';
-import {apiDetails, apiOffer, apiReview, offer, review, user} from './fixtures';
+import {apiDetails, apiOffer, apiReview, listing, offer, review, user} from './fixtures';
 
 vi.mock('../services/token', () => ({getToken: () => 'test-token', dropToken: vi.fn(), saveToken: vi.fn()}));
 
@@ -23,23 +23,26 @@ beforeEach(() => {
 afterEach(() => mock.resetHistory());
 
 describe('session requests', () => {
-  it('restores a session with the saved token and requests favorites', async () => {
+  it('restores a session without losing favorites loaded before login', async () => {
     mock.onGet('/login').reply(200, user);
-    mock.onGet('/favorite').reply(200, [apiOffer]);
+    mock.onGet('/offers').reply(200, [apiOffer]);
+    await store.dispatch(fetchOffers());
     await store.dispatch(checkAuth());
-    expect(mock.history.get[0].headers?.['X-Token']).toBe('test-token');
+    expect(mock.history.get[1].headers?.['X-Token']).toBe('test-token');
     expect(store.getState().auth.user).toEqual(user);
-    await waitFor(() => expect(store.getState().favorites.items).toEqual([offer]));
-    expect(mock.history.get.map(({url}) => url)).toEqual(['/login', '/favorite']);
+    await waitFor(() => expect(store.getState().favorites.items).toEqual([listing]));
+    expect(mock.history.get.map(({url}) => url)).toEqual(['/offers', '/login']);
   });
 
   it('discards an expired token but keeps it after a network error', async () => {
     mock.onGet('/login').networkErrorOnce();
     mock.onGet('/login').reply(401);
     await store.dispatch(checkAuth());
+    expect(store.getState().auth.hasSessionError).toBe(true);
     expect(dropToken).not.toHaveBeenCalled();
     await store.dispatch(checkAuth());
     expect(dropToken).toHaveBeenCalledTimes(1);
+    expect(store.getState().auth.hasSessionError).toBe(false);
     expect(store.getState().auth.user).toBeNull();
   });
 
@@ -106,7 +109,7 @@ describe('favorite requests', () => {
     await expect(store.dispatch(fetchFavorites()).unwrap()).rejects.toMatchObject({name: 'ConditionError'});
     await saving;
     expect(mock.history.get).toHaveLength(1);
-    expect(store.getState().favorites.items).toMatchObject([offer]);
+    expect(store.getState().favorites.items).toEqual([listing]);
   });
 
   it('fetches the list and uses the add and remove endpoints', async () => {
